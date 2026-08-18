@@ -1527,10 +1527,8 @@ impl<B: AlgebraBackend + FromAnyTransducer> XfstCompiler<B> {
             XfstCommand::System(command) => {
                 self.system(command);
             }
-            XfstCommand::Source(_path) => {
-                // hxfsterror("source not implemented yywrap\n"); return EXIT_FAILURE;
-                self.diag_error("'source' is not implemented; run the script with -F instead");
-                self.fail_flag = true;
+            XfstCommand::Source(path) => {
+                self.read_source_from_file(path)?;
             }
             XfstCommand::Quit => {
                 self.quit("bye");
@@ -5939,6 +5937,26 @@ impl<B: AlgebraBackend + FromAnyTransducer> XfstCompiler<B> {
         self.stack.push(t);
         self.print_transducer_info();
         self.prompt();
+        Ok(self)
+    }
+
+    // @brief Read text form transducer from @a infile
+    pub fn read_source_from_file(&mut self, filename: &str) -> crate::error::Result<&mut Self> {
+        if !self.check_filename(filename) {
+            return Ok(self);
+        }
+        // The C++ 'lexc.parse(FILE*)' path is replaced by the AST-walk
+        // 'lexc.compile(&str)', so the file contents are read into a string.
+        let indata = match std::fs::read_to_string(filename) {
+            Ok(s) => s,
+            Err(e) => {
+                self.diag_error(&format!("could not read source file '{}': {}", filename, e));
+                self.xfst_fail();
+                self.prompt();
+                return Ok(self);
+            }
+        };
+        self.parse(&indata);    
         Ok(self)
     }
 
